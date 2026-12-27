@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidHour(val) {
+      return val is int && val >= 0 && val <= 23;
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list
+        && listVal.size() <= maxLen
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 400));
+    }
+
+    function isValidMapList(listVal, maxLen) {
+      return listVal is list
+        && listVal.size() <= maxLen
+        && (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'preferredLanguage',
+          'morningHour',
+          'afternoonHour',
+          'eveningHour',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'preferredLanguage',
+          'morningHour',
+          'afternoonHour',
+          'eveningHour',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 1, 120)
+        && data.preferredLanguage in ['en', 'roman', 'ur']
+        && isValidHour(data.morningHour)
+        && isValidHour(data.afternoonHour)
+        && isValidHour(data.eveningHour)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicalReport(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'documentType',
+          'sourceLabel',
+          'documentDate',
+          'summaryEn',
+          'summaryRomanUrdu',
+          'summaryUrdu',
+          'questionsForDoctor',
+          'unclearNotes',
+          'labValues',
+          'medicines',
+          'abnormalCount',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'documentType',
+          'sourceLabel',
+          'documentDate',
+          'summaryEn',
+          'summaryRomanUrdu',
+          'summaryUrdu',
+          'questionsForDoctor',
+          'unclearNotes',
+          'labValues',
+          'medicines',
+          'abnormalCount',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidString(data.title, 1, 160)
+        && data.documentType in ['Lab Report', 'Prescription', 'Mixed']
+        && isValidString(data.sourceLabel, 1, 120)
+        && isValidString(data.documentDate, 0, 64)
+        && isValidString(data.summaryEn, 1, 4000)
+        && isValidString(data.summaryRomanUrdu, 1, 4000)
+        && isValidString(data.summaryUrdu, 1, 4000)
+        && isValidStringList(data.questionsForDoctor, 10)
+        && isValidStringList(data.unclearNotes, 10)
+        && isValidMapList(data.labValues, 40)
+        && isValidMapList(data.medicines, 25)
+        && data.abnormalCount is int
+        && data.abnormalCount >= 0
+        && data.abnormalCount <= 40
+        && isValidString(data.notes, 0, 1500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'preferredLanguage',
+          'morningHour',
+          'afternoonHour',
+          'eveningHour',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /reports/{reportId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(reportId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reportId)
+          && isValidMedicalReport(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reportId)
+          && isValidMedicalReport(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'notes',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reportId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

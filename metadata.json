@@ -1,0 +1,6 @@
+{
+  "name": "SehatSahulat",
+  "description": "Snap a prescription or lab report for clear English, Roman Urdu, and Urdu explanations, flagged values, medicine reminders, and saved history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

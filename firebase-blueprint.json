@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and reminder preferences for SehatSahulat.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name shown inside the app."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "roman", "ur"],
+          "description": "Default explanation language."
+        },
+        "morningHour": {
+          "type": "integer",
+          "description": "Preferred morning medicine reminder hour (0-23)."
+        },
+        "afternoonHour": {
+          "type": "integer",
+          "description": "Preferred afternoon medicine reminder hour (0-23)."
+        },
+        "eveningHour": {
+          "type": "integer",
+          "description": "Preferred evening medicine reminder hour (0-23)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "preferredLanguage", "morningHour", "afternoonHour", "eveningHour", "createdAt", "updatedAt"]
+    },
+    "MedicalReport": {
+      "title": "MedicalReport",
+      "description": "Structured analysis of a medical lab report or prescription owned by a single user. Raw base64 images are intentionally never persisted in Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Short label for the saved report."
+        },
+        "documentType": {
+          "type": "string",
+          "enum": ["Lab Report", "Prescription", "Mixed"],
+          "description": "Category of the analyzed medical document."
+        },
+        "sourceLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Original filename or sample name (never an image blob)."
+        },
+        "documentDate": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Date extracted from the document, if present."
+        },
+        "summaryEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Plain English explanation summary."
+        },
+        "summaryRomanUrdu": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Plain Roman Urdu explanation summary."
+        },
+        "summaryUrdu": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Plain Urdu script explanation summary."
+        },
+        "questionsForDoctor": {
+          "type": "array",
+          "description": "Up to 10 concise questions for the patient's physician."
+        },
+        "unclearNotes": {
+          "type": "array",
+          "description": "Up to 10 notes flagging blurred or illegible handwriting."
+        },
+        "labValues": {
+          "type": "array",
+          "description": "Up to 40 structured lab test entries."
+        },
+        "medicines": {
+          "type": "array",
+          "description": "Up to 25 structured medicine entries."
+        },
+        "abnormalCount": {
+          "type": "integer",
+          "description": "Number of lab values flagged LOW, HIGH, or CRITICAL."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Optional personal notes added by the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "documentType",
+        "sourceLabel",
+        "documentDate",
+        "summaryEn",
+        "summaryRomanUrdu",
+        "summaryUrdu",
+        "questionsForDoctor",
+        "unclearNotes",
+        "labValues",
+        "medicines",
+        "abnormalCount",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile and reminder hour preferences for each signed-in user."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/MedicalReport" },
+      "description": "Private saved medical report and prescription analyses scoped to the owning user."
+    }
+  }
+}
